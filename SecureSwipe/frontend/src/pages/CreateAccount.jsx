@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { supabase } from '../utils/supabaseClient';
 import { Eye, EyeOff } from 'lucide-react';
 
 export default function CreateAccount() {
@@ -44,7 +45,24 @@ export default function CreateAccount() {
         }
 
         try {
-            // 1. Register with Flask backend directly
+            // 1. Sign up with Supabase first
+            const { data: authData, error: authError } = await supabase.auth.signUp({
+                email: formData.email,
+                password: formData.password,
+                options: {
+                    data: {
+                        full_name: formData.fullName
+                    }
+                }
+            });
+
+            if (authError) {
+                setError(authError.message || "Supabase registration failed.");
+                setIsLoading(false);
+                return;
+            }
+
+            // 2. Register with Flask backend directly
             const registerResp = await fetch("/api/register", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -57,12 +75,12 @@ export default function CreateAccount() {
             const registerData = await registerResp.json();
 
             if (!registerResp.ok) {
-                setError(registerData.error || "Registration failed.");
+                setError(registerData.error || "Registration failed on backend.");
                 setIsLoading(false);
                 return;
             }
 
-            // 2. Establish local session using /api/login directly
+            // 3. Establish local session using /api/login directly
             const loginResp = await fetch("/api/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -73,13 +91,23 @@ export default function CreateAccount() {
             });
             const loginData = await loginResp.json();
 
-            if (loginResp.ok) {
+            if (!loginResp.ok) {
+                setError(loginData.error || "Failed to establish login session.");
+                setIsLoading(false);
+                return;
+            }
+
+            // 4. Verify local Flask session cookie is successfully stored
+            const verifyResp = await fetch("/api/auth/status");
+            const verifyData = await verifyResp.json();
+
+            if (verifyResp.ok && verifyData.logged_in) {
                 setSuccess("Account created successfully! Redirecting...");
                 setTimeout(() => {
                     navigate("/dashboard");
                 }, 1500);
             } else {
-                setError(loginData.error || "Failed to establish login session.");
+                setSuccess("Account created! Please check your email for verification.");
             }
         } catch (err) {
             setError(err.message || "An unexpected error occurred");

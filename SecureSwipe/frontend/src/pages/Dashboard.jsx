@@ -10,19 +10,8 @@ export default function Dashboard() {
     const badgesRef = useRef([]);
 
     useEffect(() => {
-        const checkAuth = async () => {
-            try {
-                const resp = await fetch("/api/auth/status");
-                const data = await resp.json();
-                if (!data.logged_in) {
-                    navigate("/login");
-                }
-            } catch (err) {
-                navigate("/login");
-            }
-        };
-        checkAuth();
-    }, [navigate]);
+        // Auth check is handled globally by Layout.jsx wrapping this page.
+    }, []);
 
     useEffect(() => {
         const canvas = canvasRef.current;

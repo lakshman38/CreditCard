@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { supabase } from '../utils/supabaseClient';
 import { Eye, EyeOff } from 'lucide-react';
 
 export default function Login() {
@@ -20,7 +21,19 @@ export default function Login() {
         setError('');
 
         try {
-            // Synchronize session directly with Flask backend
+            // 1. Authenticate with Supabase Auth
+            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+                email: credentials.email,
+                password: credentials.password
+            });
+
+            if (authError) {
+                setError(authError.message || "Supabase authentication failed.");
+                setIsLoading(false);
+                return;
+            }
+
+            // 2. Synchronize session with Flask backend (CORS cookies)
             const resp = await fetch("/api/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -31,10 +44,20 @@ export default function Login() {
             });
             const flaskData = await resp.json();
 
-            if (resp.ok) {
+            if (!resp.ok) {
+                setError(flaskData.error || "Failed to synchronize login session with backend.");
+                setIsLoading(false);
+                return;
+            }
+
+            // 3. Verify that Flask backend session cookie is successfully stored and recognized
+            const verifyResp = await fetch("/api/auth/status");
+            const verifyData = await verifyResp.json();
+
+            if (verifyResp.ok && verifyData.logged_in) {
                 navigate("/dashboard");
             } else {
-                setError(flaskData.error || "Login failed. Please check your email and password.");
+                setError("Backend session verification failed. Cookies may be blocked by your browser.");
             }
         } catch (err) {
             setError("Network error: " + (err.message || err));

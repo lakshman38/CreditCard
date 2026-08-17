@@ -49,11 +49,12 @@ try:
 except ImportError:
     shap = None
 
-# Configure CORS allowed origins: local dev plus optional production FRONTEND_URL env var
+is_production = "RENDER" in os.environ or os.environ.get("ENV") == "production"
+
+# Configure CORS allowed origins: local dev plus production FRONTEND_URL env var
 frontend_origins = [
     "http://localhost:5173", 
-    "http://127.0.0.1:5173",
-    "https://creditcard-88lv.onrender.com"
+    "http://127.0.0.1:5173"
 ]
 frontend_url = os.environ.get("FRONTEND_URL")
 if frontend_url:
@@ -67,13 +68,29 @@ CORS(
     supports_credentials=True,
     expose_headers=["Content-Disposition"]
 )
-app.secret_key = os.environ.get("SECRET_KEY", "change-this-in-production")
 
-# Production cookie configuration for cross-origin setups (SameSite=None, Secure=True)
-if "RENDER" in os.environ or os.environ.get("ENV") == "production":
+# Secret Key validation
+secret_key = os.environ.get("SECRET_KEY")
+if not secret_key:
+    if is_production:
+        raise RuntimeError("CRITICAL CONFIGURATION ERROR: SECRET_KEY environment variable must be defined in production!")
+    else:
+        app.secret_key = "change-this-in-development"
+else:
+    app.secret_key = secret_key
+
+# Session cookie configurations for secure storage and cross-origin persistence
+if is_production:
     app.config.update(
         SESSION_COOKIE_SECURE=True,
+        SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="None",
+    )
+else:
+    app.config.update(
+        SESSION_COOKIE_SECURE=False,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
     )
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB
 
@@ -1369,8 +1386,23 @@ def api_update_profile():
 
 @app.route("/api/auth/status", methods=["GET"])
 def api_auth_status():
-    """Returns current login state for frontend guard checks."""
-    return jsonify({"logged_in": "user" in session, "user": session.get("user")})
+    """Returns current login state for frontend guard checks with secure diagnostic logging."""
+    origin = request.headers.get("Origin")
+    cookie_header = request.headers.get("Cookie")
+    has_session_user = "user" in session
+    user_email = session.get("user")
+    
+    # Safe debugging logs
+    app.logger.info(
+        "[DEBUG AUTH STATUS] Origin: %s | Has Session User: %s | Cookie Present: %s",
+        origin,
+        has_session_user,
+        cookie_header is not None
+    )
+    if has_session_user and user_email:
+        app.logger.info("[DEBUG AUTH STATUS] Logged in user email: %s", user_email)
+
+    return jsonify({"logged_in": has_session_user, "user": user_email})
 
 
 # ══════════════════════════════════════════════════════════════════════════════

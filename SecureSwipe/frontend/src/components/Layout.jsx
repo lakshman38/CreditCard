@@ -5,6 +5,8 @@ import Sidebar from './Sidebar';
 export default function Layout({ children }) {
     const navigate = useNavigate();
     const [user, setUser] = useState(null);
+    const [authChecking, setAuthChecking] = useState(true);
+    const [authError, setAuthError] = useState(null);
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -25,15 +27,21 @@ export default function Layout({ children }) {
         const fetchStatus = async () => {
             try {
                 const resp = await fetch("/api/auth/status");
+                if (!resp.ok) {
+                    throw new Error(`Server returned HTTP ${resp.status}`);
+                }
                 const data = await resp.json();
                 if (data.logged_in) {
                     setUser(data.user);
+                    setAuthChecking(false);
                 } else {
+                    setAuthChecking(false);
                     navigate("/login");
                 }
             } catch (err) {
                 console.error("Auth status fetch error:", err);
-                navigate("/login");
+                setAuthError("Failed to verify login status. Please check your network connection.");
+                setAuthChecking(false);
             }
         };
         fetchStatus();
@@ -125,6 +133,35 @@ export default function Layout({ children }) {
     };
 
     const userInitial = user ? user.charAt(0).toUpperCase() : '?';
+
+    if (authChecking) {
+        return (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+                <div style={{ textAlign: 'center' }}>
+                    <div style={{ border: '3px solid rgba(0,240,255,0.1)', borderTop: '3px solid #00f0ff', borderRadius: '50%', width: '40px', height: '40px', animation: 'spin 1s linear infinite', margin: '0 auto 16px' }} />
+                    <p style={{ fontFamily: 'Outfit, sans-serif', fontSize: '0.9rem', color: 'var(--muted)' }}>Securing connection...</p>
+                    <style>{`
+                        @keyframes spin {
+                            0% { transform: rotate(0deg); }
+                            100% { transform: rotate(360deg); }
+                        }
+                    `}</style>
+                </div>
+            </div>
+        );
+    }
+
+    if (authError) {
+        return (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)', padding: '20px' }}>
+                <div style={{ background: 'rgba(10, 19, 32, 0.95)', border: '1px solid rgba(255, 107, 47, 0.3)', padding: '24px', borderRadius: '14px', maxWidth: '400px', width: '100%', textAlign: 'center' }}>
+                    <h3 style={{ marginBottom: '8px', color: '#ff8a5c' }}>Connection Failure</h3>
+                    <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginBottom: '20px' }}>{authError}</p>
+                    <button className="btn btn-outline" onClick={() => window.location.reload()} style={{ width: '100%', cursor: 'pointer' }}>Retry Connection</button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="container">

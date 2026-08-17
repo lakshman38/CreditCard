@@ -30,15 +30,13 @@ window.fetch = async (input, init) => {
   }
 
   // Ensure cookies (sessions) are included when fetching from the cross-origin backend
-  if (apiBase && (
-    (typeof url === 'string' && url.startsWith(apiBase)) ||
-    (url instanceof URL && url.origin === new URL(apiBase).origin) ||
-    (url instanceof Request && url.url.startsWith(apiBase))
-  )) {
+  const isBackendCall = (typeof url === 'string' && (url.startsWith('/api/') || (apiBase && url.startsWith(apiBase)))) ||
+                        (url instanceof URL && (url.pathname.startsWith('/api/') || (apiBase && url.origin === new URL(apiBase).origin))) ||
+                        (url instanceof Request && (url.url.startsWith('/api/') || (apiBase && url.url.startsWith(apiBase))));
+
+  if (isBackendCall) {
     init = init || {};
-    if (!init.credentials) {
-      init.credentials = 'include';
-    }
+    init.credentials = 'include';
   }
 
   return originalFetch(url, init);
