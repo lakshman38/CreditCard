@@ -1,0 +1,30 @@
+# Agent / IDE Customizations
+**/.agents/
+**/skills-lock.json
+
+# Python Virtual Environments
+**/.venv/
+**/backend/venv/
+**/backend/temp/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+
+# Environment files with secrets
+**/.env
+**/.env.*
+**/.env.local
+
+# Node.js / Frontend dependency & build files
+**/node_modules/
+**/dist/
+
+# Local SQLite databases
+**/transactions.db
+**/*.db
+
+# Dynamically generated SHAP plots
+**/backend/static/shap/
+
+
