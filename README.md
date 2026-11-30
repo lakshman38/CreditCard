@@ -108,3 +108,16 @@ To deploy SecureSwipe to Render:
    - Add environment variables:
      - `VITE_SUPABASE_URL`
      - `VITE_SUPABASE_ANON_KEY`
+    
+
+## 📸 Project Screenshots
+
+### 1. Dashboard
+![SecureSwipe Dashboard](Dashboard.jpeg)
+
+### 2. SHAP Explainability Analysis
+![SHAP Analysis](Shap%20Analysis.jpeg)
+
+### 3. Bank Statement Analysis
+![Bank Statement Analysis](Statement.jpeg)
+   
